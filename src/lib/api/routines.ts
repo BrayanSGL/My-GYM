@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { formatRestSeconds } from '@/lib/date'
+import { normalizeText, type ImportedRoutineRow } from '@/lib/importRoutine'
 import type { DayOfWeek, Exercise, Routine, RoutineExercise } from '@/types/database'
 
 export type RoutineExerciseWithExercise = RoutineExercise & {
@@ -133,4 +134,56 @@ export async function deleteRoutineExercise(id: string): Promise<void> {
 export async function setRoutineExerciseActive(id: string, active: boolean): Promise<void> {
   const { error } = await supabase.from('routine_exercises').update({ active }).eq('id', id)
   if (error) throw error
+}
+
+// Crea una rutina nueva con sus ejercicios; los ejercicios que no existan en el catálogo se crean.
+export async function importRoutine(
+  name: string,
+  rows: ImportedRoutineRow[],
+  existingExercises: Pick<Exercise, 'id' | 'name'>[],
+): Promise<Routine> {
+  const routine = await createRoutine(name)
+  try {
+    const { data: userData, error: userError } = await supabase.auth.getUser()
+    if (userError) throw userError
+    const userId = userData.user!.id
+
+    const idByName = new Map(existingExercises.map((e) => [normalizeText(e.name), e.id]))
+    const toCreate = new Map<string, { name: string; muscle_group: string }>()
+    for (const row of rows) {
+      const key = normalizeText(row.exerciseName)
+      if (!idByName.has(key) && !toCreate.has(key)) {
+        toCreate.set(key, { name: row.exerciseName.trim(), muscle_group: row.muscleGroup })
+      }
+    }
+
+    if (toCreate.size > 0) {
+      const { data, error } = await supabase
+        .from('exercises')
+        .insert([...toCreate.values()].map((e) => ({ ...e, user_id: userId })))
+        .select('id, name')
+      if (error) throw error
+      for (const exercise of data) idByName.set(normalizeText(exercise.name), exercise.id)
+    }
+
+    const { error } = await supabase.from('routine_exercises').insert(
+      rows.map((row) => ({
+        user_id: userId,
+        routine_id: routine.id,
+        exercise_id: idByName.get(normalizeText(row.exerciseName)),
+        day_of_week: row.day,
+        order_index: row.orderIndex,
+        scheme_text: row.schemeText,
+        rest_seconds: row.restSeconds,
+        rest_text: formatRestSeconds(row.restSeconds),
+        technique_notes: row.techniqueNotes,
+        active: row.active,
+      })),
+    )
+    if (error) throw error
+    return routine
+  } catch (err) {
+    await supabase.from('routines').delete().eq('id', routine.id)
+    throw err
+  }
 }

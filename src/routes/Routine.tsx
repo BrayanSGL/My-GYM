@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { DayTabs } from '@/components/features/routine/DayTabs'
 import { RoutineExerciseItem } from '@/components/features/routine/RoutineExerciseItem'
 import { ExportSetsSection } from '@/components/features/routine-manager/ExportSetsSection'
+import { ImportRoutineSection } from '@/components/features/routine-manager/ImportRoutineSection'
 import { RoutineCycleCard } from '@/components/features/routine-manager/RoutineCycleCard'
 import { RoutineExerciseEditor } from '@/components/features/routine-manager/RoutineExerciseEditor'
 import { RoutineList } from '@/components/features/routine-manager/RoutineList'
@@ -97,8 +98,8 @@ function TodayView() {
 }
 
 function RoutineManager() {
-  const { routines, loading, addRoutine, rename, activate, remove, resetCycle } = useRoutines()
-  const { exercises } = useExercises()
+  const { routines, loading, addRoutine, importFromCsv, rename, activate, remove, resetCycle } = useRoutines()
+  const { exercises, refresh: refreshExercises } = useExercises()
   const { items: activeItems } = useActiveRoutine()
   const activeRoutine = routines.find((r) => r.is_active) ?? null
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -131,6 +132,15 @@ function RoutineManager() {
           Descargar rutina actual (CSV)
         </Button>
       )}
+
+      <ImportRoutineSection
+        exercises={exercises}
+        onImport={async (name, rows) => {
+          const created = await importFromCsv(name, rows, exercises)
+          await refreshExercises()
+          setSelectedId(created.id)
+        }}
+      />
 
       <ExportSetsSection />
 
