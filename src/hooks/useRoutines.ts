@@ -2,12 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   createRoutine,
   deleteRoutine,
+  importRoutine,
   listRoutines,
   renameRoutine,
   resetRoutineCycle,
   setActiveRoutine,
 } from '@/lib/api/routines'
-import type { Routine } from '@/types/database'
+import type { ImportedRoutineRow } from '@/lib/importRoutine'
+import type { Exercise, Routine } from '@/types/database'
 
 export function useRoutines() {
   const [routines, setRoutines] = useState<Routine[]>([])
@@ -26,6 +28,12 @@ export function useRoutines() {
 
   const addRoutine = async (name: string) => {
     const created = await createRoutine(name)
+    setRoutines((prev) => [...prev, created])
+    return created
+  }
+
+  const importFromCsv = async (name: string, rows: ImportedRoutineRow[], existingExercises: Pick<Exercise, 'id' | 'name'>[]) => {
+    const created = await importRoutine(name, rows, existingExercises)
     setRoutines((prev) => [...prev, created])
     return created
   }
@@ -50,5 +58,5 @@ export function useRoutines() {
     setRoutines((prev) => prev.map((r) => (r.id === id ? updated : r)))
   }
 
-  return { routines, loading, addRoutine, rename, activate, remove, resetCycle, refresh }
+  return { routines, loading, addRoutine, importFromCsv, rename, activate, remove, resetCycle, refresh }
 }

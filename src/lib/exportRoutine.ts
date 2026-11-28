@@ -2,8 +2,10 @@ import { downloadCsv, toCsv } from '@/lib/csv'
 import type { RoutineExerciseWithExercise } from '@/lib/api/routines'
 import { DAYS_OF_WEEK, MUSCLE_GROUPS, type Routine } from '@/types/database'
 
+export const ROUTINE_CSV_HEADER = ['Día', 'Orden', 'Ejercicio', 'Grupo muscular', 'Esquema', 'Descanso', 'Notas de técnica', 'Activo']
+
 export function exportRoutineToCsv(routine: Routine, items: RoutineExerciseWithExercise[]): void {
-  const header = ['Día', 'Orden', 'Ejercicio', 'Grupo muscular', 'Esquema', 'Descanso', 'Notas de técnica', 'Activo']
+  const header = ROUTINE_CSV_HEADER
   const dayRank = new Map(DAYS_OF_WEEK.map((d, i) => [d.value, i]))
 
   const sorted = [...items].sort((a, b) => {
